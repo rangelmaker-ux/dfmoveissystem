@@ -17,7 +17,8 @@ Deno.serve(async request => {
     const verifier = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: verification, error: verifyError } = await verifier.auth.signInWithPassword({ email: actor.email, password: input.adminPassword || '' });
     if (verifyError || verification.user?.id !== identity.user.id) return respond({ error: 'Senha do administrador incorreta.' }, 403);
-    await verifier.auth.signOut();
+    // Only end this verification login. The default (global) scope would also sign the administrator out of the browser.
+    await verifier.auth.signOut({ scope: 'local' });
     if (input.action === 'create') {
       const nome = String(input.nome || '').trim();
       const email = String(input.email || '').trim().toLowerCase();

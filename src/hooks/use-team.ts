@@ -25,6 +25,24 @@ export interface DeleteDesignerInput {
   adminPassword: string;
 }
 
+// supabase.functions.invoke hides the JSON body of non-2xx answers inside error.context.
+async function invokeTeamAuth(body: Record<string, unknown>) {
+  const { data, error } = await supabase.functions.invoke("team-auth", { body });
+  if (data?.error) throw new Error(data.error);
+  if (error) {
+    let message = error.message;
+    try {
+      const context = (error as { context?: Response }).context;
+      const detail = context ? await context.clone().json() : null;
+      if (detail?.error) message = detail.error;
+    } catch {
+      // Keep the generic message when the answer has no JSON body.
+    }
+    throw new Error(message);
+  }
+  return data;
+}
+
 export function useTeam(includeAdministrators = false) {
   const queryClient = useQueryClient();
   const administrator = useAuthStore((state) => state.user);
@@ -93,12 +111,7 @@ export function useTeam(includeAdministrators = false) {
         throw new Error("Somente o superusuário pode remover usuários.");
       }
 
-      const { data, error } = await supabase.functions.invoke("team-auth", {
-        body: { action: "archive", id, adminPassword },
-      });
-      if (data?.error) throw new Error(data.error);
-      if (error) throw error;
-      return data;
+      return invokeTeamAuth({ action: "archive", id, adminPassword });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["team"] });
@@ -119,12 +132,7 @@ export function useTeam(includeAdministrators = false) {
         throw new Error("Somente o superusuário pode adicionar projetistas.");
       }
 
-      const { data, error } = await supabase.functions.invoke("team-auth", {
-        body: { action: "create", nome, email, password, adminPassword },
-      });
-      if (data?.error) throw new Error(data.error);
-      if (error) throw error;
-      return data;
+      return invokeTeamAuth({ action: "create", nome, email, password, adminPassword });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["team"] });
@@ -140,12 +148,7 @@ export function useTeam(includeAdministrators = false) {
         throw new Error("Somente o superusuário pode definir senhas.");
       }
 
-      const { data, error } = await supabase.functions.invoke("team-auth", {
-        body: { action: "reset-password", id, password, adminPassword },
-      });
-      if (data?.error) throw new Error(data.error);
-      if (error) throw error;
-      return data;
+      return invokeTeamAuth({ action: "reset-password", id, password, adminPassword });
     },
     onSuccess: () => toast.success("Nova senha definida. Copie e envie para a projetista."),
     onError: (error: Error) => toast.error("Erro ao definir a senha: " + error.message),
