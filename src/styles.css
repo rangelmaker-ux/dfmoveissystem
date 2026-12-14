@@ -175,17 +175,46 @@
   }
 }
 
-/* Gentle ribbon sway beside the brand, without shifting surrounding content. */
-@keyframes pink-ribbon-float {
-  0%, 100% { transform: translateX(-2px) rotate(-7deg); }
-  50% { transform: translateX(2px) rotate(7deg); }
+/* Christmas season: gentle wreath sway, twinkling lights and light snow in the sidebar header. */
+@keyframes christmas-wreath-sway {
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(5deg); }
 }
 
-.pink-ribbon-float {
-  transform-origin: 50% 20%;
-  animation: pink-ribbon-float 6s ease-in-out infinite;
+@keyframes christmas-light-twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+
+@keyframes christmas-snow-fall {
+  0% { transform: translate3d(0, -8px, 0); opacity: 0; }
+  15% { opacity: 0.7; }
+  85% { opacity: 0.5; }
+  100% { transform: translate3d(10px, 96px, 0); opacity: 0; }
+}
+
+.christmas-wreath {
+  transform-origin: 50% 10%;
+  animation: christmas-wreath-sway 6s ease-in-out infinite;
+}
+
+.christmas-light {
+  animation: christmas-light-twinkle 3s ease-in-out infinite;
+}
+
+.christmas-snowflake {
+  position: absolute;
+  top: 0;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.85);
+  opacity: 0;
+  animation-name: christmas-snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pink-ribbon-float { animation: none; }
+  .christmas-wreath,
+  .christmas-light { animation: none; }
+  .christmas-snowflake { display: none; }
 }

@@ -19,7 +19,16 @@ import {
   AlertTriangle,
   Eye,
   EyeOff,
+  KeyRound,
+  Copy,
+  RefreshCw,
 } from "lucide-react";
+import { toast } from "sonner";
+import {
+  DESIGNER_PASSWORD_MIN_LENGTH,
+  generateDesignerPassword,
+  isValidDesignerPassword,
+} from "@/lib/designer-password";
 import { useAuthStore } from "@/hooks/use-auth";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useState } from "react";
@@ -65,7 +74,7 @@ const EMPTY_DESIGNER_FORM = {
 };
 
 function EquipePage() {
-  const { data: team, isLoading, updateStatus, updateAccess, deleteMember, createMember } = useTeam(true);
+  const { data: team, isLoading, updateStatus, updateAccess, deleteMember, createMember, resetPassword } = useTeam(true);
   const currentUser = useAuthStore(state => state.user);
   const [accessTarget, setAccessTarget] = useState<User | null>(null);
   const [accessRole, setAccessRole] = useState<"ADMIN" | "PROJETISTA">("PROJETISTA");
@@ -79,6 +88,53 @@ function EquipePage() {
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [deleteAdminPassword, setDeleteAdminPassword] = useState("");
+
+  const [passwordTarget, setPasswordTarget] = useState<User | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [showResetPassword, setShowResetPassword] = useState(true);
+  const [resetAdminPassword, setResetAdminPassword] = useState("");
+  const [passwordSaved, setPasswordSaved] = useState(false);
+
+  const openPasswordDialog = (member: User) => {
+    setPasswordTarget(member);
+    setNewPassword(generateDesignerPassword());
+    setShowResetPassword(true);
+    setResetAdminPassword("");
+    setPasswordSaved(false);
+  };
+
+  const closePasswordDialog = () => {
+    setPasswordTarget(null);
+    setNewPassword("");
+    setResetAdminPassword("");
+    setPasswordSaved(false);
+  };
+
+  const copyNewPassword = async () => {
+    try {
+      await navigator.clipboard.writeText(newPassword);
+      toast.success("Senha copiada.");
+    } catch {
+      toast.error("Não foi possível copiar. Selecione a senha e copie manualmente.");
+    }
+  };
+
+  const handleResetPassword = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!passwordTarget || !isValidDesignerPassword(newPassword)) return;
+    try {
+      await resetPassword.mutateAsync({
+        id: passwordTarget.id,
+        password: newPassword,
+        adminPassword: resetAdminPassword,
+      });
+      setResetAdminPassword("");
+      setShowResetPassword(true);
+      setPasswordSaved(true);
+    } catch {
+      // The mutation already displays a friendly error message.
+    }
+  };
 
   const closeDeleteDialog = () => {
     setDeleteTarget(null);
@@ -280,6 +336,16 @@ function EquipePage() {
                           <Ban className="mr-1 h-4 w-4" /> Bloquear Acesso
                         </Button>
                       )}
+                      {member.role !== "ADMIN" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openPasswordDialog(member)}
+                          title="Definir uma nova senha para enviar à projetista"
+                        >
+                          <KeyRound className="mr-1 h-4 w-4" /> Nova senha
+                        </Button>
+                      )}
                       {member.role !== "ADMIN" && <div className="ml-auto">
                         <Button
                           variant="ghost"
@@ -479,6 +545,120 @@ function EquipePage() {
                 )}
                 Criar e liberar acesso
               </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(passwordTarget)}
+        onOpenChange={(open) => {
+          if (!open && !resetPassword.isPending) closePasswordDialog();
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <form onSubmit={handleResetPassword} className="space-y-3">
+            <DialogHeader>
+              <DialogTitle>
+                {passwordSaved ? "Senha definida" : `Nova senha para ${passwordTarget?.nome ?? ""}`}
+              </DialogTitle>
+              <DialogDescription>
+                {passwordSaved
+                  ? "Copie a senha abaixo e envie para a projetista. Ela já pode entrar com essa senha."
+                  : "Por segurança, o sistema não guarda a senha atual de ninguém, então ela não pode ser exibida. Defina uma nova senha e envie para a projetista: a senha antiga deixa de valer."}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="grid gap-2">
+              <Label htmlFor="reset-designer-password">
+                {passwordSaved ? `Senha de ${passwordTarget?.nome ?? "projetista"}` : "Nova senha da projetista"}
+              </Label>
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <Input
+                    id="reset-designer-password"
+                    type={showResetPassword ? "text" : "password"}
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    readOnly={passwordSaved}
+                    className="pr-10 font-mono"
+                    autoComplete="new-password"
+                    required
+                    minLength={DESIGNER_PASSWORD_MIN_LENGTH}
+                  />
+                  <button
+                    type="button"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    onClick={() => setShowResetPassword((current) => !current)}
+                    aria-label={showResetPassword ? "Ocultar senha" : "Mostrar senha"}
+                  >
+                    {showResetPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                <Button type="button" variant="outline" size="icon" onClick={copyNewPassword} aria-label="Copiar senha" title="Copiar senha">
+                  <Copy className="h-4 w-4" />
+                </Button>
+                {!passwordSaved && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setNewPassword(generateDesignerPassword())}
+                    aria-label="Gerar outra senha"
+                    title="Gerar outra senha"
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+              {!passwordSaved && (
+                <p className="text-xs text-muted-foreground">
+                  Sugerimos uma senha fácil de ler. Você pode trocar por outra com pelo menos {DESIGNER_PASSWORD_MIN_LENGTH} caracteres.
+                </p>
+              )}
+            </div>
+
+            {!passwordSaved && (
+              <div className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <Label htmlFor="reset-admin-password">Confirme sua senha de administrador</Label>
+                <Input
+                  id="reset-admin-password"
+                  type="password"
+                  value={resetAdminPassword}
+                  onChange={(event) => setResetAdminPassword(event.target.value)}
+                  autoComplete="current-password"
+                  required
+                />
+              </div>
+            )}
+
+            <DialogFooter>
+              {passwordSaved ? (
+                <Button type="button" onClick={closePasswordDialog}>
+                  Concluir
+                </Button>
+              ) : (
+                <>
+                  <Button type="button" variant="outline" disabled={resetPassword.isPending} onClick={closePasswordDialog}>
+                    Cancelar
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={
+                      resetPassword.isPending ||
+                      !isValidDesignerPassword(newPassword) ||
+                      !resetAdminPassword
+                    }
+                  >
+                    {resetPassword.isPending ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <KeyRound className="mr-2 h-4 w-4" />
+                    )}
+                    Definir nova senha
+                  </Button>
+                </>
+              )}
             </DialogFooter>
           </form>
         </DialogContent>

@@ -39,6 +39,16 @@ Deno.serve(async request => {
       // Blocking the profile is enforced by RLS immediately. Preserve projects and financial history.
       return respond({ id: target.id, archived: true });
     }
+    if (input.action === 'reset-password') {
+      // Passwords are stored only as hashes: the administrator sets a new one to send to the designer.
+      const password = String(input.password || '');
+      if (password.length < 6 || password.trim() !== password) return respond({ error: 'A nova senha precisa ter pelo menos 6 caracteres, sem espaços no início ou no fim.' }, 400);
+      const { data: target, error } = await admin.from('users').select('id,role,auth_user_id,is_hidden').eq('id', input.id).single();
+      if (error || !target || target.role !== 'PROJETISTA' || target.is_hidden || !target.auth_user_id) return respond({ error: 'Projetista não encontrada.' }, 404);
+      const { error: updateError } = await admin.auth.admin.updateUserById(target.auth_user_id, { password });
+      if (updateError) return respond({ error: 'Não foi possível definir a nova senha. Tente outra senha.' }, 400);
+      return respond({ id: target.id, passwordReset: true });
+    }
     return respond({ error: 'Ação inválida.' }, 400);
   } catch {
     return respond({ error: 'Não foi possível concluir a operação.' }, 500);

@@ -49,6 +49,8 @@ import { DRIVE_PILOT_AUTH_ID, DRIVE_PILOT_EMAIL } from "@/lib/drive-pilot";
 import { retryAutomaticDriveCopies } from "@/lib/automatic-drive-backup";
 import { ServerStatusDot } from '@/components/server-status-dot';
 import { setServerConnected } from '@/lib/server-status';
+import { ChristmasSnow, ChristmasWreath } from "@/components/christmas-decoration";
+import { isChristmasSeason } from "@/lib/seasonal";
 
 const PAGE_TITLES: Record<string, string> = {
   "/admin/dashboard": "Visão da operação",
@@ -205,23 +207,22 @@ export function DashboardLayout() {
     window.location.href = "/";
   };
 
+  const christmas = isChristmasSeason();
+
   return (
     <SidebarProvider>
       <div className="flex min-h-screen w-full bg-[#f5f4f0] text-slate-950">
         <Sidebar className="border-r-0 bg-[#17191d] text-white">
-          <SidebarHeader className="border-b border-white/10 px-5 py-5">
-            <div className="flex items-center gap-3">
+          <SidebarHeader className="relative overflow-hidden border-b border-white/10 px-5 py-5">
+            {christmas && <ChristmasSnow />}
+            <div className="relative flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f8f4e9] p-1.5 shadow-sm">
                 <img src={logoDF} alt="DF Móveis" className="h-full w-full object-contain" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <p className="truncate text-sm font-semibold tracking-wide">DF Móveis</p>
-                  <svg viewBox="0 0 24 32" role="img" aria-label="Outubro Rosa" className="pink-ribbon-float h-8 w-6 shrink-0">
-                    <path d="M7 3C9 0 15 0 17 3L19 8 8 30 3 26 15 7C14 4 10 4 9 7L7 3Z" fill="#ef75a8" />
-                    <path d="M7 3 5 8 16 30 21 26 9 7C10 4 14 4 15 7L17 3C15 0 9 0 7 3Z" fill="#f5a0c4" />
-                    <path d="m8 15 4 7 4-7-4-6Z" fill="#df5d96" />
-                  </svg>
+                  {christmas && <ChristmasWreath />}
                 </div>
                 <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-[#cbb27a]">
                   Central de projetos

@@ -14,6 +14,12 @@ export interface CreateDesignerInput {
   adminPassword: string;
 }
 
+export interface ResetDesignerPasswordInput {
+  id: string;
+  password: string;
+  adminPassword: string;
+}
+
 export interface DeleteDesignerInput {
   id: string;
   adminPassword: string;
@@ -128,5 +134,22 @@ export function useTeam(includeAdministrators = false) {
     onError: (error: Error) => toast.error("Erro ao adicionar projetista: " + error.message),
   });
 
-  return { ...query, updateAccess, updateStatus, deleteMember, createMember };
+  const resetPassword = useMutation({
+    mutationFn: async ({ id, password, adminPassword }: ResetDesignerPasswordInput) => {
+      if (!administrator?.id || administrator.role !== "ADMIN") {
+        throw new Error("Somente o superusuário pode definir senhas.");
+      }
+
+      const { data, error } = await supabase.functions.invoke("team-auth", {
+        body: { action: "reset-password", id, password, adminPassword },
+      });
+      if (data?.error) throw new Error(data.error);
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => toast.success("Nova senha definida. Copie e envie para a projetista."),
+    onError: (error: Error) => toast.error("Erro ao definir a senha: " + error.message),
+  });
+
+  return { ...query, updateAccess, updateStatus, deleteMember, createMember, resetPassword };
 }
